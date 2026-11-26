@@ -24,7 +24,7 @@ unless noted.
 | Pause / resume | ✅ | ✅ | Phone | TV play/pause sends pause/resume |
 | Auto-pause when the belt stops | ✅ | — | Phone | |
 | Bike: Course sim gradient, ERG, fixed grade, physics speed | ❌ | — | Phone | Bike parked (11 Nov decision) |
-| Simulate mode (no equipment) | ❌ | 🟡 | Phone | TV has a demo run (`D` / `-kr-demo`); phone has no simulator, which also blocks testing workouts in the iOS simulator → add a small sim |
+| Simulate mode (no equipment) | ✅ | 🟡 | Phone | Phone: Preferences ▸ Testing ▸ Simulate treadmill (`-kr-sim`, `-kr-sim-x N` speeds it up); TV demo run (`D`) |
 | Bluetooth log + copy | ✅ | — | Phone | |
 | Bluetooth explorer (dump all services) | ❌ | — | Phone | Low value now |
 
@@ -32,18 +32,18 @@ unless noted.
 
 | Feature | iPhone | TV | Owner | Notes |
 |---|---|---|---|---|
-| Workout model (blocks: distance/time, pace/speed, incline) | 🟡 | — | Phone (KicksCore) | `Workout.swift` is a placeholder shape, unused |
-| Preset library (8×400, 6×800, easy 30 min; 3 bike) | ❌ | — | Phone | |
-| Quick builder: intervals (warm-up, reps × m @ pace, recovery s @ km/h, incline, cool-down) | ❌ | — | Phone | |
-| Quick builder: steady / pace-capped | ❌ | — | Phone | |
-| Save / edit / delete own workouts | ❌ | — | Phone | |
-| Bar-chart preview of a workout | ❌ | — | Phone | |
-| Player: auto speed + incline per block | ❌ | — | Phone | Incline Off must stay Off, workouts included |
-| Player: wait for belt, then set speed | ❌ | — | Phone | |
-| Player: 3-2-1 beeps + big countdown before each change | ❌ | ❌ | Phone (sound), both (visual) | |
-| Player: pause / skip / end | ❌ | ❌ | Phone | `skipBlock` command already exists in the link, unused |
-| Block card: label, time or metres left, target, next block | ❌ | ❌ | Phone computes, both show | `blockTitle`/`blockRemaining` exist in `SessionState`, never filled |
-| **Interval strip** (blocks along the bottom, current highlighted, progress marker) | ❌ | ❌ | Phone sends, TV draws | Jim's must-have, TV especially |
+| Workout model (blocks: distance/time, pace/speed, incline) | ✅ | — | Phone (KicksCore) | `Workout.swift` is a placeholder shape, unused |
+| Preset library (8×400, 6×800, 5×1 km, easy 30 min) | ✅ | — | Phone | |
+| Quick builder: intervals (warm-up, reps × m @ pace, recovery s @ km/h, incline, cool-down) | ✅ | — | Phone | |
+| Quick builder: steady / pace-capped | ✅ | — | Phone | |
+| Save / edit / delete own workouts | ✅ | — | Phone | |
+| Bar-chart preview of a workout | ✅ | — | Phone | |
+| Player: auto speed + incline per block | ✅ | — | Phone | Incline Off must stay Off, workouts included |
+| Player: wait for belt, then set speed | ✅ | — | Phone | |
+| Player: 3-2-1 beeps + big countdown before each change | ✅ | ✅ | Phone (sound), both (visual) | |
+| Player: pause / skip / end | ✅ | 🟡 | Phone | Phone Skip button; TV honours `skipBlock` but no remote button sends it yet |
+| Block card: label, time or metres left, target, next block | ✅ | ✅ | Phone computes, both show | Phone formats it; TV `App/WorkoutHud.cs` draws it |
+| **Interval strip** (blocks along the bottom, current highlighted, progress marker) | ✅ | ✅ | Phone sends, TV draws | Jim's must-have, TV especially |
 | Workout-complete chime → summary | ❌ | ❌ | Phone | |
 | Bike FTP-% ERG workouts | ❌ | — | Phone | Parked with the bike |
 | Workouts written by Claude in plain language | ❌ | — | Phone | Needs an import format (JSON paste / share) |
@@ -83,9 +83,7 @@ unless noted.
 
 ## Build order
 
-1. **Workouts on the phone** (model, presets, quick builder, library, player with countdown and
-   skip) + the block info and strip data in `SessionState`. Phone-only runs work fully.
-2. **TV interval strip + block card + countdown** (Unity, `Assets/Scripts/App/`).
+1. ✅ **Workouts on the phone** (26 Nov, kicks-ride 277f442).
+2. ✅ **TV interval strip + block card + countdown** (26 Nov, kicks-ride-unity f184c83, local).
 3. **Recording + TCX + Finish screen** (phone), then **Strava** connect and upload.
-4. Small phone simulator (fake belt) so workouts can be tested without the treadmill.
-5. TV HR tile, lap counter; snapshots; Claude-written workout import.
+4. TV HR tile, lap counter; snapshots; Claude-written workout import.
