@@ -9,6 +9,7 @@ import KicksLink
 struct KicksRideApp: App {
     @State private var hub = BluetoothHub()
     @State private var link = LinkHost()
+    @State private var library = WorkoutLibrary()
     @Environment(\.scenePhase) private var phase
     @State private var wasInBackground = false
 
@@ -17,6 +18,7 @@ struct KicksRideApp: App {
             HomeView()
                 .environment(hub)
                 .environment(link)
+                .environment(library)
                 .task {
                     link.start()
                     link.send(.idle)
@@ -42,6 +44,8 @@ enum Prefs {
     static let weightKg = "kr.weightKg"
     static let ftp = "kr.ftp"
     static let route = "kr.route"
+    static let workout = "kr.workout"              // Workout id, "" = freestyle
+    static let simulate = "kr.simulate"            // fake treadmill when none is connected
 }
 
 enum InclineMode: String, CaseIterable, Identifiable {
@@ -78,12 +82,15 @@ struct Route: Identifiable, Hashable {
 
 // MARK: - Home
 
-enum Screen: String, Hashable { case devices, route, preferences, tv }
+enum Screen: String, Hashable { case devices, route, workouts, preferences, tv }
 
 struct HomeView: View {
     @Environment(BluetoothHub.self) private var hub
     @Environment(LinkHost.self) private var link
+    @Environment(WorkoutLibrary.self) private var library
     @AppStorage(Prefs.route) private var routeID = Route.all[0].id
+    @AppStorage(Prefs.workout) private var workoutID = ""
+    @AppStorage(Prefs.simulate) private var simulate = false
     @State private var running = false
     @State private var path: [Screen] = []
 
@@ -103,6 +110,9 @@ struct HomeView: View {
                     NavigationLink(value: Screen.route) {
                         LabeledContent("Route", value: Route.all.first { $0.id == routeID }?.name ?? "—")
                     }
+                    NavigationLink(value: Screen.workouts) {
+                        LabeledContent("Workout", value: workout?.name ?? "Freestyle")
+                    }
                     NavigationLink(value: Screen.preferences) {
                         Text("Preferences")
                     }
@@ -116,14 +126,16 @@ struct HomeView: View {
                     Button {
                         running = true
                     } label: {
-                        Text("Start run")
+                        Text(workout.map { "Start \($0.name)" } ?? "Start run")
                             .font(.title2.bold())
                             .frame(maxWidth: .infinity, minHeight: 56)
                     }
                     .buttonStyle(.borderedProminent)
                     .listRowInsets(EdgeInsets())
                 } footer: {
-                    if hub.machine == nil {
+                    if hub.machine == nil, simulate {
+                        Text("No treadmill connected: the belt will be simulated (Preferences ▸ Testing).")
+                    } else if hub.machine == nil {
                         Text("No treadmill connected: the run will be timed but distance won't move.")
                     } else if hub.live.machineKind == .treadmill {
                         Text("Start the belt on the treadmill. The app never starts it.")
@@ -135,18 +147,24 @@ struct HomeView: View {
                 switch screen {
                 case .devices: DevicesView()
                 case .route: RouteView()
+                case .workouts: WorkoutsView()
                 case .preferences: PreferencesView()
                 case .tv: TVControllerView()
                 }
             }
-            .fullScreenCover(isPresented: $running) { RunView() }
+            .fullScreenCover(isPresented: $running) { RunView(workout: workout, simulate: simulate) }
             .onAppear(perform: openFromLaunchArguments)
         }
     }
 
-    /// Debug/screenshot hook: launch with `-kr-screen devices|route|preferences|tv|run`.
+    private var workout: Workout? { workoutID.isEmpty ? nil : library.workout(id: workoutID) }
+
+    /// Debug/screenshot hooks: `-kr-screen devices|route|workouts|preferences|tv|run`,
+    /// `-kr-workout <id>` (e.g. p-run-400, or "" for freestyle), `-kr-sim` (simulated belt).
     private func openFromLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-kr-sim") { simulate = true }
+        if let i = args.firstIndex(of: "-kr-workout"), i + 1 < args.count { workoutID = args[i + 1] }
         guard let i = args.firstIndex(of: "-kr-screen"), i + 1 < args.count else { return }
         if args[i + 1] == "run" { running = true } else if let s = Screen(rawValue: args[i + 1]) { path = [s] }
     }
@@ -206,6 +224,7 @@ struct PreferencesView: View {
     @AppStorage(Prefs.hudSize) private var hudSize = HUDSize.large.rawValue
     @AppStorage(Prefs.weightKg) private var weightKg = 69.0
     @AppStorage(Prefs.ftp) private var ftp = 200
+    @AppStorage(Prefs.simulate) private var simulate = false
 
     var body: some View {
         Form {
@@ -225,6 +244,11 @@ struct PreferencesView: View {
                 Picker("HUD text size", selection: $hudSize) {
                     ForEach(HUDSize.allCases) { Text($0.label).tag($0.rawValue) }
                 }
+            }
+            Section {
+                Toggle("Simulate treadmill", isOn: $simulate)
+            } header: { Text("Testing") } footer: {
+                Text("With no treadmill connected, runs use a pretend belt that follows the workout and the speed buttons.")
             }
             Section("You") {
                 Stepper(value: $weightKg, in: 30...150, step: 0.5) {

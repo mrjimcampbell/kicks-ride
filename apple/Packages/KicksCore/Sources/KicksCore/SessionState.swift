@@ -19,6 +19,23 @@ public struct SessionState: Codable, Sendable, Equatable {
     public var blockTitle: String?
     public var blockRemaining: TimeInterval?
 
+    // Workout display (nil in a freestyle run). The phone formats the text so the TV only draws it.
+    // The Unity TV decodes with JsonUtility: missing keys read as empty / 0.
+    public var workoutName: String?
+    /// Every block, for the interval strip along the bottom.
+    public var blocks: [StripBlock]?
+    public var blockIndex: Int?
+    /// 0…1 through the current block.
+    public var blockProgress: Double?
+    /// "1:23" or "240 m".
+    public var blockLeft: String?
+    /// "4:15/km · 1 %".
+    public var blockTarget: String?
+    /// "Next: Recovery 3 · 1:00 · 5.0 km/h walk · 1 %", or "Last block".
+    public var nextBlock: String?
+    /// 3, 2, 1 just before a block change.
+    public var countdown: Int?
+
     public init() {}
 
     /// Integrate speed over a time step (used by demo mode and as a fallback when the
@@ -32,6 +49,25 @@ public struct SessionState: Codable, Sendable, Equatable {
     /// Pace in seconds per km, or nil when (nearly) stopped.
     public var paceSecondsPerKm: Double? {
         speedKmh > 0.3 ? 3600 / speedKmh : nil
+    }
+}
+
+/// One bar of the interval strip: width from `seconds` (estimated), height/colour from `kind`
+/// ("warmup", "work", "recovery", "cooldown") and `intensity` (0…1, from target speed).
+public struct StripBlock: Codable, Sendable, Equatable {
+    public var kind: String
+    public var title: String
+    public var seconds: Double
+    public var intensity: Double
+    public init(kind: String, title: String, seconds: Double, intensity: Double) {
+        self.kind = kind; self.title = title; self.seconds = seconds; self.intensity = intensity
+    }
+}
+
+extension StripBlock {
+    public init(_ b: Block) {
+        self.init(kind: b.kind.rawValue, title: b.shortTitle, seconds: b.estimatedSeconds,
+                  intensity: min(1, b.targetKmh / 20))
     }
 }
 
