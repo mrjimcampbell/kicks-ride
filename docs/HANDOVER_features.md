@@ -33,6 +33,7 @@ starting `Assets/`, `Tools/` or `Notes/` are under `/Users/jimcampbell/claude/ki
 | Parity doc | `/Users/jimcampbell/claude/kicks-ride/docs/feature-parity.md` | kicks-ride d392d94, c1b0627 |
 | 1. Phone workouts | KicksCore + iPhone app | kicks-ride 277f442 (pushed) |
 | 2. TV workout HUD | `/Users/jimcampbell/claude/kicks-ride-unity/Assets/Scripts/App/` | kicks-ride-unity f184c83 (local only) |
+| 3. Recording + TCX + Finish | KicksRecording + `apple/KicksRide/Runs.swift` | kicks-ride e9eacb3 (pushed) |
 
 **Slice 1: phone workouts**
 - `Packages/KicksCore/Sources/KicksCore/Workout.swift`: `Workout` (plan = `.intervals(IntervalPlan)`
@@ -72,9 +73,18 @@ starting `Assets/`, `Tools/` or `Notes/` are under `/Users/jimcampbell/claude/ki
 Play mode and the TV strip/card followed it live; TV countdown checked by injecting a state message.
 **Not yet tried on the real treadmill, phone or Apple TV.**
 
+**Slice 3: recording** (27 Nov)
+- `KicksRecording/Recording.swift`: `Recording` (1 Hz `TrackPoint`s on the run's own clock, `lapStarts`/`lapTitles`,
+  `laps`, summary, `tcx()`), `RunStore` (Application Support/Runs, JSON per run, last 50, `exportTCX`). Tests in
+  `RecordingTests.swift` (33 package tests pass).
+- `RunSession` records while not paused, saves every 15 points; lap on `.started(i>0)` and "Freestyle" after
+  the workout finishes. End → `FinishView` (run frozen, belt still going): Save (stops belt, Share .tcx),
+  Keep going, Discard. Home ▸ Runs (`RunsView`/`RunDetailView`). `-kr-finish-after N`, `-kr-screen runs`.
+- With `-kr-sim-x`, points come every tick (5 sim-s at 20×), not 1 Hz. Not yet sent to the TV.
+
 ## Next slices (in order)
 
-3. **Recording + TCX + Finish screen** (phone; `/Users/jimcampbell/claude/kicks-ride/apple/Packages/KicksCore/Sources/KicksRecording/Recording.swift` is a stub). Port from `/Users/jimcampbell/claude/kicks-ride/index.html`
+3. ~~**Recording + TCX + Finish screen**~~ done (see above). Original brief: (phone; `/Users/jimcampbell/claude/kicks-ride/apple/Packages/KicksCore/Sources/KicksRecording/Recording.swift` is a stub). Port from `/Users/jimcampbell/claude/kicks-ride/index.html`
    (`recordPoint`, `buildTCX`, `openDone`, around lines 1036–1100):
    - 1 Hz track points: time, distance, speed (m/s), HR, cadence, altitude (flat track → constant
      60 m, or integrate incline: `alt += v·dt·incline/100`). Skip while paused.
