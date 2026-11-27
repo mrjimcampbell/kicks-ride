@@ -1,16 +1,22 @@
 # Handover: features (web app → iPhone + Unity TV)
 
 For a new Claude Code session picking up the **functionality** work on Splits (was Kicks Ride /
-Virtual Trainer). Written 27 Nov 2026. Read `CLAUDE.md` (project background) and
-`docs/feature-parity.md` (the full feature table) first; this file is the working context.
+Virtual Trainer). Written 27 Nov 2026. This file: `/Users/jimcampbell/claude/kicks-ride/docs/HANDOVER_features.md`.
+
+Read first:
+- `/Users/jimcampbell/claude/kicks-ride/CLAUDE.md`: project background, hardware facts, decisions
+- `/Users/jimcampbell/claude/kicks-ride/docs/feature-parity.md`: the full feature table (status and owner per feature)
+- `/Users/jimcampbell/claude/kicks-ride-unity/README.md`: Unity project layout, phone link protocol, controls, gotchas
+- Shared notes folder for this group of sessions (other sessions' notes):
+  `/Users/jimcampbell/Library/Application Support/Claude/side-session-notes/local_86c34408-0fec-431a-8464-d0029dc4d474/`
 
 ## The job
 
-Rebuild everything the original three.js web app (`index.html`) did into the current stack:
+Rebuild everything the original three.js web app (`/Users/jimcampbell/claude/kicks-ride/index.html`) did into the current stack:
 
-- **iPhone app** (`apple/KicksRide`, Swift/SwiftUI) = the brain. Owns the treadmill/HR BLE
+- **iPhone app** (`/Users/jimcampbell/claude/kicks-ride/apple/KicksRide`, Swift/SwiftUI; shared package `/Users/jimcampbell/claude/kicks-ride/apple/Packages/KicksCore`) = the brain. Owns the treadmill/HR BLE
   connection, workouts, recording, Strava. Must work fully without a TV.
-- **Unity TV app** (`~/claude/kicks-ride-unity`, Unity 6000.6.9f1 URP, tvOS) = the display. Joins
+- **Unity TV app** (`/Users/jimcampbell/claude/kicks-ride-unity`, Unity 6000.6.9f1 URP, tvOS) = the display. Joins
   the phone over Bonjour + WebSocket (KicksLink JSON) and draws what the phone sends.
 
 Work in small, testable slices so Jim can feed back on features without waiting on the visuals
@@ -19,11 +25,14 @@ sky/weather with Enviro 3, trainer character, splash).
 
 ## Done so far
 
+Relative paths below starting `apple/`, `docs/`, `tools/` or `index.html` are under `/Users/jimcampbell/claude/kicks-ride`; paths
+starting `Assets/`, `Tools/` or `Notes/` are under `/Users/jimcampbell/claude/kicks-ride-unity`.
+
 | Slice | Where | Commit |
 |---|---|---|
-| Parity doc | `docs/feature-parity.md` | kicks-ride d392d94, c1b0627 |
+| Parity doc | `/Users/jimcampbell/claude/kicks-ride/docs/feature-parity.md` | kicks-ride d392d94, c1b0627 |
 | 1. Phone workouts | KicksCore + iPhone app | kicks-ride 277f442 (pushed) |
-| 2. TV workout HUD | Unity `Assets/Scripts/App/` | kicks-ride-unity f184c83 (local only) |
+| 2. TV workout HUD | `/Users/jimcampbell/claude/kicks-ride-unity/Assets/Scripts/App/` | kicks-ride-unity f184c83 (local only) |
 
 **Slice 1: phone workouts**
 - `Packages/KicksCore/Sources/KicksCore/Workout.swift`: `Workout` (plan = `.intervals(IntervalPlan)`
@@ -36,7 +45,7 @@ sky/weather with Enviro 3, trainer character, splash).
   `blockIndex`, `blockProgress`, `blockLeft` ("1:23" / "240 m"), `blockTarget`, `nextBlock`,
   `countdown`. The phone formats all the text; the TV only draws it.
 - Tests: `Tests/KicksCoreTests/WorkoutTests.swift` (26 tests in the package, all pass:
-  `cd apple/Packages/KicksCore && DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`).
+  `cd /Users/jimcampbell/claude/kicks-ride/apple/Packages/KicksCore && DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`).
 - App: `KicksRide/Workouts.swift` (`WorkoutLibrary` in UserDefaults `kr.workouts`, `WorkoutsView`
   picker, `WorkoutBuilderView`, `PaceField`, `WorkoutChart` used for library, builder and the run
   strip), `KicksRide/Beeper.swift` (AVAudioEngine sine beeps, mixes with music, **no ducking**: the
@@ -65,7 +74,7 @@ Play mode and the TV strip/card followed it live; TV countdown checked by inject
 
 ## Next slices (in order)
 
-3. **Recording + TCX + Finish screen** (phone, `KicksRecording` is a stub). Port from `index.html`
+3. **Recording + TCX + Finish screen** (phone; `/Users/jimcampbell/claude/kicks-ride/apple/Packages/KicksCore/Sources/KicksRecording/Recording.swift` is a stub). Port from `/Users/jimcampbell/claude/kicks-ride/index.html`
    (`recordPoint`, `buildTCX`, `openDone`, around lines 1036–1100):
    - 1 Hz track points: time, distance, speed (m/s), HR, cadence, altitude (flat track → constant
      60 m, or integrate incline: `alt += v·dt·incline/100`). Skip while paused.
@@ -90,21 +99,21 @@ Play mode and the TV strip/card followed it live; TV countdown checked by inject
    the phone is locked (the 4 Hz SwiftUI timer stops in the background; BLE stays alive).
    Bike/ERG and "follow course" incline stay parked.
 
-Update the Status columns in `docs/feature-parity.md` as slices land.
+Update the Status columns in `/Users/jimcampbell/claude/kicks-ride/docs/feature-parity.md` as slices land.
 
 ## Rules (important)
 
 **Repos**
-- `~/claude/kicks-ride` is public on GitHub: commit and push each slice (Jim gave standing
+- `/Users/jimcampbell/claude/kicks-ride` is public on GitHub: commit and push each slice (Jim gave standing
   permission). `git push` worked from the shell on 26 Nov.
-- `~/claude/kicks-ride-unity` is **local only** (paid assets): commit, **never push**.
+- `/Users/jimcampbell/claude/kicks-ride-unity` is **local only** (paid assets): commit, **never push**.
 - Commit only the files you changed (`git add <paths>`, never `-A`). Commit messages end with the
   Co-Authored-By line.
 - Don't commit `Notes/` (Jim's brainstorming space, not instructions) or `.DS_Store`.
 
 **Sharing the Unity project with the visuals session**
 - One Unity Editor runs on the project and both sessions drive it. Before any `unity command`,
-  recompile, Play mode or build, check `kicks-ride-unity/.editor-lock`. If it exists and is under
+  recompile, Play mode or build, check `/Users/jimcampbell/claude/kicks-ride-unity/.editor-lock`. If it exists and is under
   30 min old, wait or do phone work. Otherwise write your session name + time into it, do the work,
   delete it straight after.
 - **Don't drop .cs files into `Assets/` while the other session holds the lock**: Unity's
@@ -119,13 +128,13 @@ Update the Status columns in `docs/feature-parity.md` as slices land.
 
 **Devices**
 - Don't install on the TVs or the iPhone without telling Jim first (free account, 7-day cycle).
-  Installs: `Tools/install_tv.sh "<TV name>"` (Unity repo) and `tools/install-iphone.sh`
-  (kicks-ride), run via the terminal panel.
+  Installs: `/Users/jimcampbell/claude/kicks-ride-unity/Tools/install_tv.sh "<TV name>"` and
+  `/Users/jimcampbell/claude/kicks-ride/tools/install-iphone.sh`, run via the terminal panel.
 
 ## How to test
 
 - **Phone build** (`xcode-select` points at the Command Line Tools, so prefix it):
-  `cd apple && xcodegen && DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project KicksRide.xcodeproj -scheme KicksRide -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/claude-501/kr-dd build CODE_SIGNING_ALLOWED=NO`
+  `cd /Users/jimcampbell/claude/kicks-ride/apple && xcodegen && DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project KicksRide.xcodeproj -scheme KicksRide -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/claude-501/kr-dd build CODE_SIGNING_ALLOWED=NO`
 - **Simulator**: the Claude simulator panel won't attach until Jim runs
   `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. Meanwhile drive it headlessly
   with `xcrun simctl` (same `DEVELOPER_DIR`): boot iPhone 18 Pro
@@ -143,7 +152,7 @@ Update the Status columns in `docs/feature-parity.md` as slices land.
 ## Things noticed (not fixed, not ours)
 
 - Play mode on 26 Nov: some frames showed the sky/far scene blown out to flat white (sunset mood).
-  Logged for the visuals session in the shared notes folder.
+  Logged for the visuals session in the shared notes folder (`functionality-session.md`).
 - The simulator phone app linked to "Jim's Mac Studio" on the network: a real TV may pick up a
   simulated run while you test. Harmless, but worth knowing.
 
