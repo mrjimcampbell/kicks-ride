@@ -82,7 +82,7 @@ struct Route: Identifiable, Hashable {
 
 // MARK: - Home
 
-enum Screen: String, Hashable { case devices, route, workouts, preferences, tv }
+enum Screen: String, Hashable { case devices, route, workouts, preferences, tv, runs }
 
 struct HomeView: View {
     @Environment(BluetoothHub.self) private var hub
@@ -115,6 +115,9 @@ struct HomeView: View {
                     }
                     NavigationLink(value: Screen.preferences) {
                         Text("Preferences")
+                    }
+                    NavigationLink(value: Screen.runs) {
+                        Text("Runs")
                     }
                     NavigationLink(value: Screen.tv) {
                         LabeledContent("Apple TV", value: link.displayCount == 0 ? "Not connected"
@@ -150,6 +153,7 @@ struct HomeView: View {
                 case .workouts: WorkoutsView()
                 case .preferences: PreferencesView()
                 case .tv: TVControllerView()
+                case .runs: RunsView()
                 }
             }
             .fullScreenCover(isPresented: $running) { RunView(workout: workout, simulate: simulate) }
@@ -159,7 +163,7 @@ struct HomeView: View {
 
     private var workout: Workout? { workoutID.isEmpty ? nil : library.workout(id: workoutID) }
 
-    /// Debug/screenshot hooks: `-kr-screen devices|route|workouts|preferences|tv|run`,
+    /// Debug/screenshot hooks: `-kr-screen devices|route|workouts|preferences|tv|runs|run`,
     /// `-kr-workout <id>` (e.g. p-run-400, or "" for freestyle), `-kr-sim` (simulated belt).
     private func openFromLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments

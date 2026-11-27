@@ -64,10 +64,10 @@ unless noted.
 
 | Feature | iPhone | TV | Owner | Notes |
 |---|---|---|---|---|
-| Record 1 Hz track (time, distance, speed, HR, cadence, altitude) | ❌ | — | Phone | |
-| TCX export, a lap per workout block | ❌ | — | Phone (KicksRecording) | Stub only |
-| Finish & save summary (time, distance, avg pace, avg HR, laps) | ❌ | ❌ | Phone; TV could show it | End currently discards the run |
-| Save / share the .tcx file | ❌ | — | Phone | Share sheet |
+| Record 1 Hz track (time, distance, speed, HR, cadence, altitude) | ✅ | — | Phone | Saved to disk every 15 s; a crashed run shows in Runs as "not saved" |
+| TCX export, a lap per workout block | ✅ | — | Phone (KicksRecording) | Web app's shape; Creator "Splits"; tested as well-formed XML |
+| Finish & save summary (time, distance, avg pace, avg HR, laps) | ✅ | ❌ | Phone; TV could show it | Finish sheet: Save / Keep going / Discard, per-lap table; Home ▸ Runs keeps the last 50 |
+| Save / share the .tcx file | ✅ | — | Phone | Share sheet (Finish sheet and Runs) |
 | Strava connect (OAuth via relay) | ❌ | — | Phone | `ASWebAuthenticationSession`; needs a redirect the relay or app can catch |
 | Strava direct upload + status polling | ❌ | — | Phone | Relay `/upload`, `/upload/:id`; 64-bit ids as strings |
 | CSV calibration log | ❌ | — | Phone | Low value now |
@@ -85,5 +85,5 @@ unless noted.
 
 1. ✅ **Workouts on the phone** (26 Nov, kicks-ride 277f442).
 2. ✅ **TV interval strip + block card + countdown** (26 Nov, kicks-ride-unity f184c83, local).
-3. **Recording + TCX + Finish screen** (phone), then **Strava** connect and upload.
+3. ~~Recording + TCX + Finish screen~~ (done 27 Nov), then **Strava** connect and upload.
 4. TV HR tile, lap counter; snapshots; Claude-written workout import.

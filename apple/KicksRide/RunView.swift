@@ -2,10 +2,11 @@ import SwiftUI
 import KicksCore
 import KicksFTMS
 import KicksLink
+import KicksRecording
 
 /// A run: live HUD from the treadmill, strap and footpod; incline per Preferences; speed nudges
 /// for fartlek; and, if one is picked, a workout that sets speed and incline per block.
-/// (Recording and Strava come next.)
+/// Records 1 Hz points with a lap per block, saved to disk as it goes (Strava comes next).
 @MainActor @Observable
 final class RunSession {
     private(set) var state = SessionState()
@@ -25,6 +26,17 @@ final class RunSession {
     /// Something worth sending to the TV straight away (block change, countdown).
     private(set) var urgent = false
 
+    // Recording: 1 Hz points while running, on the run's own clock (wall time, or sped up with
+    // -kr-sim-x so a fast test still looks like a real run). Saved every 15 s and on finish.
+    private(set) var recording: Recording
+    private let store = RunStore.standard
+    private var clock = 0.0
+    private var lastPointClock = -1.0
+    private var pointsSinceSave = 0
+    /// The Finish sheet is open: time and distance stop, nothing is recorded.
+    private(set) var frozen = false
+    private(set) var saved = false
+
     /// Testing only: `-kr-sim-x 20` runs a simulated belt 20× faster (to check block changes).
     private static let simTimeScale: Double = {
         let a = ProcessInfo.processInfo.arguments
@@ -34,11 +46,43 @@ final class RunSession {
 
     init(workout: Workout?, simulate: Bool) {
         simulated = simulate
+        recording = Recording(name: workout?.name ?? "Treadmill run",
+                              firstLap: workout?.blocks.first?.shortTitle ?? "Run")
         if let workout {
             player = WorkoutPlayer(workout)
             state.workoutName = workout.name
             state.blocks = workout.blocks.map(StripBlock.init)
         }
+    }
+
+    /// End tapped: hold the run while the Finish sheet decides.
+    func freeze() { frozen = true; persist() }
+    func unfreeze() { frozen = false }
+
+    /// Save on the Finish sheet: stop the belt, mark the run finished, write it to disk.
+    func finish(hub: BluetoothHub) {
+        stopMachine(hub: hub)
+        recording.finished = true
+        persist()
+        saved = true
+    }
+
+    func discard(hub: BluetoothHub) {
+        stopMachine(hub: hub)
+        store.delete(id: recording.id)
+    }
+
+    private func stopMachine(hub: BluetoothHub) {
+        guard !ended else { return }
+        ended = true
+        stopSimulation()
+        hub.machine?.stop()
+    }
+
+    private func persist() {
+        pointsSinceSave = 0
+        guard !recording.points.isEmpty else { return }
+        do { try store.save(recording) } catch { print("Run save failed: \(error)") }
     }
 
     func togglePause() { userPaused.toggle() }
@@ -77,7 +121,7 @@ final class RunSession {
         let beltMoving = sim ? simSpeed > FTMS.movingThresholdKmh : live.isBeltMoving
         let moving = (live.machineKind == nil && !sim) ? true : (beltMoving || (live.power ?? 0) > 0)
         let wasPaused = state.isPaused
-        state.isPaused = userPaused || !moving
+        state.isPaused = userPaused || frozen || !moving
 
         if !started {
             started = true
@@ -98,6 +142,18 @@ final class RunSession {
                 player = p
                 handle(events, hub: hub, inclineMode: inclineMode, beltMoving: beltMoving)
             }
+        }
+        clock += dt
+        if !state.isPaused, !ended, clock - lastPointClock >= 1 {
+            lastPointClock = clock
+            recording.record(time: recording.start.addingTimeInterval(clock), distance: state.distance,
+                             speedKmh: state.speedKmh, heartRate: state.heartRate, cadence: state.cadence,
+                             power: state.activity == .ride ? state.powerWatts : nil,
+                             inclinePercent: state.inclinePercent)
+            recording.movingSeconds = state.elapsed
+            recording.activity = state.activity
+            pointsSinceSave += 1
+            if pointsSinceSave >= 15 { persist() }
         }
         if let d = live.machineDistance, d != lastMachineDistance {
             if lastMachineDistance == nil || Int(d) / 100 != Int(lastMachineDistance!) / 100 {
@@ -147,11 +203,15 @@ final class RunSession {
             case .countdown: beeper.countdown()
             case .started(let i):
                 beeper.blockChange()
-                if let b = player?.blocks[i] { apply(b, hub: hub, inclineMode: inclineMode, beltMoving: beltMoving) }
+                if let b = player?.blocks[i] {
+                    if i > 0 { recording.startLap(b.shortTitle) }
+                    apply(b, hub: hub, inclineMode: inclineMode, beltMoving: beltMoving)
+                }
                 hub.record("Workout: \(player?.blocks[i].title ?? "")")
             case .finished:
                 beeper.finished()
                 workoutDone = true
+                recording.startLap("Freestyle")
                 hub.record("Workout complete")
             }
         }
@@ -203,7 +263,13 @@ struct RunView: View {
     @AppStorage(Prefs.inclineFixed) private var inclineFixed = 1.0
     @AppStorage(Prefs.hudSize) private var hudSize = HUDSize.large.rawValue
     @State private var session: RunSession
-    @State private var confirmEnd = false
+    @State private var showFinish = false
+    /// Testing: `-kr-finish-after N` opens the Finish sheet after N seconds of run time.
+    @State private var finishAfter: Double? = {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-kr-finish-after"), i + 1 < a.count else { return nil }
+        return Double(a[i + 1])
+    }()
     @State private var showTV = false
     @State private var sendAcc = 0.0
     private let timer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -253,6 +319,10 @@ struct RunView: View {
         .onReceive(timer) { _ in
             session.tick(hub: hub, inclineMode: mode, inclineFixed: inclineFixed)
             sendAcc += 0.25
+            if let n = finishAfter, session.state.elapsed >= n {
+                finishAfter = nil
+                end()
+            }
             if !session.ended, sendAcc >= 1 || session.urgent {
                 sendAcc = 0
                 link.send(.state(session.state))
@@ -271,17 +341,19 @@ struct RunView: View {
         .sheet(isPresented: $showTV) {
             NavigationStack { TVControllerView() }.presentationDetents([.medium, .large])
         }
-        .confirmationDialog("End this run?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End run", role: .destructive) {
-                session.ended = true
-                session.stopSimulation()
-                hub.machine?.stop()
+        .sheet(isPresented: $showFinish) {
+            FinishView(session: session) {
+                showFinish = false
                 link.send(.idle)
                 dismiss()
             }
-        } message: {
-            Text("Stops the belt. Saving and Strava upload come in the next step; this run won't be kept yet.")
+            .interactiveDismissDisabled()
         }
+    }
+
+    private func end() {
+        session.freeze()
+        showFinish = true
     }
 
     private var statusText: String {
@@ -348,7 +420,7 @@ struct RunView: View {
                 Button("Skip") { session.skip(hub: hub, inclineMode: mode) }
                     .buttonStyle(.bordered).controlSize(.large)
             }
-            Button("End", role: .destructive) { confirmEnd = true }
+            Button("End", role: .destructive) { end() }
                 .buttonStyle(.borderedProminent).controlSize(.large)
         }
     }
